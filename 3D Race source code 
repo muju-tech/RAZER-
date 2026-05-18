@@ -1,0 +1,141 @@
+import pygame
+import random
+import math
+
+pygame.init()
+
+# Screen
+WIDTH, HEIGHT = 500, 700
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("3KM Highway Racing")
+
+# Load images
+player_img = pygame.image.load("player_car.png")
+player_img = pygame.transform.scale(player_img, (50, 90))
+
+ai_img = pygame.image.load("ai_car.png")
+ai_img = pygame.transform.scale(ai_img, (50, 90))
+
+# Sound
+pygame.mixer.init()
+engine_sound = pygame.mixer.Sound("engine.wav")
+engine_sound.play(-1)
+
+# Colors
+WHITE = (255, 255, 255)
+GRAY = (40, 40, 40)
+YELLOW = (255, 255, 0)
+
+# Road
+lanes = 5
+lane_width = WIDTH // lanes
+
+# Player
+player_lane = 2
+player_y = HEIGHT - 120
+
+# AI cars
+ai_cars = []
+for i in range(9):
+    ai_cars.append({
+        "lane": random.randint(0, lanes - 1),
+        "y": random.randint(-800, -100)
+    })
+
+# Game variables
+clock = pygame.time.Clock()
+distance = 0  # meters
+max_distance = 3000  # 3 km
+speed = 120  # km/h (display only)
+
+def draw_road(offset):
+    screen.fill(GRAY)
+
+    # Curved road effect every 200m
+    curve = math.sin(distance / 200) * 80
+
+    road_left = WIDTH//2 - 150 + curve
+    road_right = WIDTH//2 + 150 + curve
+
+    pygame.draw.rect(screen, (60,60,60), (road_left, 0, 300, HEIGHT))
+
+    # Lane lines
+    for i in range(1, lanes):
+        x = road_left + i * (300 / lanes)
+        pygame.draw.line(screen, WHITE, (x, 0), (x, HEIGHT), 2)
+
+    return road_left
+
+running = True
+
+while running:
+    clock.tick(60)
+
+    road_left = draw_road(distance)
+
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+
+    keys = pygame.key.get_pressed()
+
+    # Player lane movement
+    if keys[pygame.K_LEFT] and player_lane > 0:
+        player_lane -= 1
+    if keys[pygame.K_RIGHT] and player_lane < lanes - 1:
+        player_lane += 1
+
+    # Speed control
+    if keys[pygame.K_UP]:
+        speed += 1
+    if keys[pygame.K_DOWN]:
+        speed -= 1
+
+    speed = max(60, min(speed, 220))
+
+    # Move distance
+    distance += speed / 20
+
+    # Player position
+    player_x = road_left + player_lane * (300 / lanes)
+    player_rect = pygame.Rect(player_x, player_y, 50, 90)
+
+    screen.blit(player_img, (player_x, player_y))
+
+    # AI cars
+    for car in ai_cars:
+        car["y"] += 6
+
+        if car["y"] > HEIGHT:
+            car["y"] = random.randint(-800, -100)
+            car["lane"] = random.randint(0, lanes - 1)
+
+        car_x = road_left + car["lane"] * (300 / lanes)
+        screen.blit(ai_img, (car_x, car["y"]))
+
+        ai_rect = pygame.Rect(car_x, car["y"], 50, 90)
+
+        if player_rect.colliderect(ai_rect):
+            print("💥 Crash! Game Over")
+            running = False
+
+    # HUD (Scoreboard)
+    font = pygame.font.SysFont("Arial", 20)
+
+    km = distance / 1000
+    text1 = font.render(f"Distance: {km:.2f} KM / 3 KM", True, YELLOW)
+    text2 = font.render(f"Speed: {speed} KM/H", True, YELLOW)
+    text3 = font.render(f"Score: {int(distance)}", True, YELLOW)
+
+    screen.blit(text1, (10, 10))
+    screen.blit(text2, (10, 35))
+    screen.blit(text3, (10, 60))
+
+    # Win condition
+    if distance >= max_distance:
+        print("🏁 You Finished 3 KM Race!")
+        running = False
+
+    pygame.display.update()
+
+pygame.quit()
